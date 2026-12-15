@@ -4,7 +4,6 @@ const decoder = @import("decoder");
 
 pub const ExecuteError = error{
     AddressOverflow,
-    UnsupportedInstruction,
 } || std.mem.Allocator.Error;
 
 pub const RunError = ExecuteError || decoder.DecodeError;
@@ -84,7 +83,12 @@ pub const VM = struct {
                 try self.write(address, value);
             },
 
-            .bswap => return error.UnsupportedInstruction,
+            .bswap => |inst| {
+                const address = self.read(inst.dst);
+                const value = self.read(inst.src);
+
+                try self.write(address, @byteSwap(value));
+            },
         }
     }
 
@@ -253,17 +257,107 @@ test "execute binary program" {
     );
 }
 
-test "bswap is not implemented in stage 3" {
+test "execute bswap" {
     var machine = VM.init(std.testing.allocator, &.{});
     defer machine.deinit();
 
-    try std.testing.expectError(
-        error.UnsupportedInstruction,
-        machine.execute(.{
+    try machine.write(10, 100);
+    try machine.write(20, 0x12345678);
+
+    try machine.execute(.{
+        .bswap = .{
+            .dst = 10,
+            .src = 20,
+        },
+    });
+
+    try std.testing.expectEqual(
+        @as(isa.Value, 0x78563412),
+        machine.read(100),
+    );
+
+    try std.testing.expectEqual(
+        @as(isa.Value, 0x12345678),
+        machine.read(20),
+    );
+}
+
+test "execute bswap in place" {
+    var machine = VM.init(std.testing.allocator, &.{});
+    defer machine.deinit();
+
+    try machine.write(10, 100);
+    try machine.write(100, 0x12345678);
+
+    try machine.execute(.{
+        .bswap = .{
+            .dst = 10,
+            .src = 100,
+        },
+    });
+
+    try std.testing.expectEqual(
+        @as(isa.Value, 0x78563412),
+        machine.read(100),
+    );
+}
+
+test "bswap boundary values" {
+    var machine = VM.init(std.testing.allocator, &.{});
+    defer machine.deinit();
+
+    const cases = [_]struct {
+        input: isa.Value,
+        expected: isa.Value,
+    }{
+        .{ .input = 0x00000000, .expected = 0x00000000 },
+        .{ .input = 0xFFFFFFFF, .expected = 0xFFFFFFFF },
+        .{ .input = 0x00000001, .expected = 0x01000000 },
+        .{ .input = 0x80000000, .expected = 0x00000080 },
+        .{ .input = 0xAABBCCDD, .expected = 0xDDCCBBAA },
+        .{ .input = 0x00000102, .expected = 0x02010000 },
+    };
+
+    try machine.write(10, 100);
+
+    for (cases) |case| {
+        try machine.write(20, case.input);
+
+        try machine.execute(.{
             .bswap = .{
                 .dst = 10,
                 .src = 20,
             },
-        }),
+        });
+
+        try std.testing.expectEqual(
+            case.expected,
+            machine.read(100),
+        );
+    }
+}
+
+test "bswap is an involution" {
+    var machine = VM.init(std.testing.allocator, &.{});
+    defer machine.deinit();
+
+    const value: isa.Value = 0xDEADBEEF;
+
+    try machine.write(10, 100);
+    try machine.write(100, value);
+
+    const instruction: isa.Instruction = .{
+        .bswap = .{
+            .dst = 10,
+            .src = 100,
+        },
+    };
+
+    try machine.execute(instruction);
+    try machine.execute(instruction);
+
+    try std.testing.expectEqual(
+        value,
+        machine.read(100),
     );
 }
