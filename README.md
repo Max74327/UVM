@@ -471,8 +471,8 @@ make ZIG=/usr/local/bin/zig
 
 - [x] Stage 1 — Assembly parsing and intermediate representation.
 - [x] Stage 2 — Machine code generation.
-- [ ] Stage 3 — Interpreter and memory operations.
-- [ ] Stage 4 — Arithmetic logic unit.
+- [x] Stage 3 — Interpreter and memory operations.
+- [x] Stage 4 — Arithmetic logic unit.
 - [ ] Stage 5 — Example programs and final validation.
 
 ## Git workflow
