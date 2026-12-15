@@ -1,6 +1,7 @@
 const std = @import("std");
 const isa = @import("isa");
 const parser = @import("parser");
+const encoder = @import("encoder");
 
 const usage =
     \\Usage: assembler <input> <output> [--test]
@@ -33,30 +34,19 @@ fn parseArgs(args: []const []const u8) !Options {
     };
 }
 
-fn printInstruction(
+fn printBytes(
     writer: *std.Io.Writer,
-    instruction: isa.Instruction,
+    bytes: []const u8,
 ) !void {
-    switch (instruction) {
-        .load => |inst| try writer.print(
-            "A=19, B={d}, C={d}\n",
-            .{ inst.value, inst.dst },
-        ),
-        .read => |inst| try writer.print(
-            "A=5, B={d}, C={d}\n",
-            .{ inst.dst, inst.src },
-        ),
-        .write => |inst| try writer.print(
-            "A=24, B={d}, C={d}, D={d}\n",
-            .{ inst.src, inst.offset, inst.dst },
-        ),
-        .bswap => |inst| try writer.print(
-            "A=18, B={d}, C={d}\n",
-            .{ inst.dst, inst.src },
-        ),
-    }
-}
+    for (bytes, 0..) |byte, index| {
+        if (index != 0)
+            try writer.writeAll(", ");
 
+        try writer.print("0x{X:0>2}", .{byte});
+    }
+
+    try writer.writeAll("\n");
+}
 pub fn main(init: std.process.Init) !u8 {
     const io = init.io;
     const allocator = init.arena.allocator();
@@ -132,11 +122,39 @@ pub fn main(init: std.process.Init) !u8 {
         }
     }
 
+    var binary: std.ArrayList(u8) = .empty;
+    defer binary.deinit(allocator);
+
+    var buffer: [encoder.max_instruction_size]u8 = undefined;
+
+    for (instructions.items) |instruction| {
+        const bytes = encoder.encode(instruction, &buffer);
+        try binary.appendSlice(allocator, bytes);
+    }
+
+    std.Io.Dir.cwd().writeFile(io, .{
+        .sub_path = options.output,
+        .data = binary.items,
+    }) catch |err| {
+        try stderr.print(
+            "{s}: {s}\n",
+            .{ options.output, @errorName(err) },
+        );
+        try stderr.flush();
+        return 1;
+    };
+
     if (options.test_mode) {
         for (instructions.items) |instruction| {
-            try printInstruction(stdout, instruction);
+            const bytes = encoder.encode(instruction, &buffer);
+            try printBytes(stdout, bytes);
         }
     }
+
+    try stdout.print(
+        "Assembled instructions: {d}\n",
+        .{instructions.items.len},
+    );
 
     try stdout.flush();
     return 0;

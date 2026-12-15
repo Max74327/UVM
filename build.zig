@@ -19,6 +19,15 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const encoder = b.createModule(.{
+        .root_source_file = b.path("src/assembler/encoder.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "isa", .module = isa },
+        },
+    });
+
     const assembler = b.addExecutable(.{
         .name = "assembler",
         .root_module = b.createModule(.{
@@ -28,6 +37,7 @@ pub fn build(b: *std.Build) void {
             .imports = &.{
                 .{ .name = "isa", .module = isa },
                 .{ .name = "parser", .module = parser },
+                .{ .name = "encoder", .module = encoder },
             },
         }),
     });
@@ -43,7 +53,7 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run unit tests");
 
-    for ([_]*std.Build.Module{ isa, parser }) |mod| {
+    for ([_]*std.Build.Module{ isa, parser, encoder }) |mod| {
         const unit_tests = b.addTest(.{
             .root_module = mod,
         });
