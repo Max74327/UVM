@@ -4,6 +4,7 @@ pub const Opcode = enum(u5) {
     write = 24,
     bswap = 18,
 };
+pub const Value = u32;
 
 pub const Address = u32;
 pub const Immediate = u11;
