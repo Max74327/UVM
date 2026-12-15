@@ -1,0 +1,29 @@
+# Zig build artifacts
+.zig-cache/
+zig-cache/
+zig-out/
+
+# Generated UVM files
+*.bin
+*.dump.json
+
+# Debugging and profiling
+*.profraw
+*.profdata
+*.log
+core
+core.*
+
+# Editors
+.vscode/
+.idea/
+.helix/
+*.swp
+*~
+
+# Archives
+*.zip
+*.tar
+*.tar.gz
+*.tar.zst
+*.7z
